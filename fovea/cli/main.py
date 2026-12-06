@@ -4,9 +4,10 @@ Enables running raw sensor processing, inspecting intermediate MLIR passes,
 benchmarking throughput, and generating synthetic calibration targets.
 """
 import argparse
-import os
 import sys
 import time
+from importlib.resources import files
+from pathlib import Path
 from ..io.raw import read_raw_bayer, write_raw_bayer
 from ..io.pnm import write_ppm
 from ..io.synthetic import generate_color_checker_chart, bayer_mosaic, add_sensor_noise
@@ -50,29 +51,35 @@ def cmd_demo(args):
 
 def cmd_inspect(args):
     stage = args.stage.lower()
-    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_root = Path(__file__).resolve().parents[2]
 
     mapping = {
-        "dialect": os.path.join(repo_root, "dialects", "irdl", "fovea.irdl.mlir"),
-        "mhc": os.path.join(repo_root, "mlir", "kernels", "demosaic_malvar_he_cutler.mlir"),
-        "bilateral": os.path.join(repo_root, "mlir", "kernels", "bilateral_filter.mlir"),
-        "hdr": os.path.join(repo_root, "mlir", "kernels", "hdr_mertens_fusion.mlir"),
-        "aces": os.path.join(repo_root, "mlir", "kernels", "tone_mapping_aces.mlir"),
-        "pipeline": os.path.join(repo_root, "mlir", "pipelines", "complete_raw_isp.mlir"),
+        "dialect": ("dialects", "irdl", "fovea.irdl.mlir"),
+        "mhc": ("mlir", "kernels", "demosaic_malvar_he_cutler.mlir"),
+        "bilateral": ("mlir", "kernels", "bilateral_filter.mlir"),
+        "hdr": ("mlir", "kernels", "hdr_mertens_fusion.mlir"),
+        "aces": ("mlir", "kernels", "tone_mapping_aces.mlir"),
+        "pipeline": ("mlir", "pipelines", "complete_raw_isp.mlir"),
     }
 
     if stage not in mapping:
         print(f"Unknown stage '{stage}'. Available stages: {list(mapping.keys())}")
         sys.exit(1)
 
-    target_file = mapping[stage]
-    if not os.path.exists(target_file):
-        print(f"Error: file not found at {target_file}")
+    kind, *relative = mapping[stage]
+    packaged = files("fovea").joinpath("_" + kind)
+    for part in relative:
+        packaged = packaged.joinpath(part)
+    target = packaged if packaged.is_file() else repo_root.joinpath(kind, *relative)
+    try:
+        code = target.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        print(f"Error: file not found for stage '{stage}'", file=sys.stderr)
         sys.exit(1)
 
-    print(f"--- MLIR Stage Inspection: {stage} ({target_file}) ---")
-    with open(target_file, "r", encoding="utf-8") as f:
-        print(f.read())
+    print(f"--- MLIR Stage Inspection: {stage} ({target}) ---")
+    print(code)
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
