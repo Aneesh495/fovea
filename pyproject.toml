@@ -32,6 +32,17 @@ dev = [
 [project.scripts]
 fovea = "fovea.cli.main:main"
 
+[tool.setuptools]
+packages = ["fovea", "fovea.cli", "fovea.compiler", "fovea.io", "fovea.isp", "fovea._mlir", "fovea._dialects"]
+
+[tool.setuptools.package-dir]
+"fovea._mlir" = "mlir"
+"fovea._dialects" = "dialects"
+
+[tool.setuptools.package-data]
+"fovea._mlir" = ["*/*.mlir", "*/*/*.mlir"]
+"fovea._dialects" = ["*/*.mlir"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
