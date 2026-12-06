@@ -108,8 +108,8 @@ mlir/                           # 539 verified MLIR files (30,731 total lines)
 Every single `.mlir` file is validated for syntax and semantic compliance:
 
 ```bash
-# Verify entire 30,731-line suite with LLVM mlir-opt
-find mlir/ -name "*.mlir" -exec mlir-opt {} --allow-unregistered-dialect -o /dev/null \;
+# With LLVM 23 mlir-opt on PATH, verify the generated MLIR suite
+make verify-mlir
 ```
 
 ---
@@ -147,8 +147,11 @@ cd fovea
 # Run the end-to-end ISP pipeline demonstration
 python3 -m fovea.cli.main demo
 
-# Inspect generated MLIR for any kernel
-python3 -m fovea.cli.main inspect --kernel demosaic_mhc --dialect affine
+# Inspect the packaged Malvar-He-Cutler demosaicing stage
+python3 -m fovea.cli.main inspect mhc
+
+# List all supported stages (dialect, mhc, bilateral, hdr, aces, pipeline)
+python3 -m fovea.cli.main inspect --help
 ```
 
 ### 2. Run Example Workflows
