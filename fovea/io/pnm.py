@@ -1,6 +1,7 @@
 """
 Zero-dependency reader and writer for Netpbm PPM (P6/P3) and PFM (Portable Float Map).
 """
+import math
 import struct
 from typing import List, Tuple
 
@@ -64,7 +65,12 @@ def write_pfm(
     scale: float = -1.0
 ):
     """Writes 32-bit floating point PFM (Portable Float Map) file for HDR imaging."""
-    # "PF" for 3-channel color, negative scale indicates little-endian IEEE-754 floats
+    if width <= 0 or height <= 0 or len(rgb_floats) != width * height * 3:
+        raise ValueError("PFM requires positive dimensions and three samples per pixel")
+    if not math.isfinite(scale) or scale == 0:
+        raise ValueError("PFM scale must be finite and nonzero")
+    endian = "<" if scale < 0 else ">"
+    # "PF" for 3-channel color; scale sign indicates float byte order.
     header = f"PF\n{width} {height}\n{scale}\n".encode("ascii")
     
     # PFM stores rows from bottom to top, so invert scanlines
@@ -74,7 +80,7 @@ def write_pfm(
         row = rgb_floats[y * stride : (y + 1) * stride]
         inverted_data.extend(row)
 
-    body = struct.pack(f"<{len(inverted_data)}f", *inverted_data)
+    body = struct.pack(f"{endian}{len(inverted_data)}f", *inverted_data)
     with open(filepath, "wb") as f:
         f.write(header)
         f.write(body)
