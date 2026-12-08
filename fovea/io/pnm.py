@@ -13,6 +13,10 @@ def write_ppm(
     max_val: int = 255
 ):
     """Writes 8-bit or 16-bit binary PPM (P6) file."""
+    if width <= 0 or height <= 0 or len(rgb_data) != width * height * 3:
+        raise ValueError("PPM requires positive dimensions and three samples per pixel")
+    if not 1 <= max_val <= 65535:
+        raise ValueError("PPM maximum sample value must be between 1 and 65535")
     header = f"P6\n{width} {height}\n{max_val}\n".encode("ascii")
     if max_val <= 255:
         clamped = [min(max(0, int(round(v))), max_val) for v in rgb_data]
