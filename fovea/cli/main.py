@@ -99,7 +99,10 @@ def main(argv=None):
     p_inspect.set_defaults(func=cmd_inspect)
 
     args = parser.parse_args(argv)
-    args.func(args)
+    try:
+        args.func(args)
+    except OSError as exc:
+        parser.exit(1, f"fovea: {exc}\n")
 
 if __name__ == "__main__":
     main()
