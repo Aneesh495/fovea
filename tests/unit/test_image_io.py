@@ -57,6 +57,17 @@ class TestImageIO(unittest.TestCase):
         for o, r in zip(data, rdata):
             self.assertEqual(int(o), int(r))
 
+    def test_ppm_reads_whitespace_delimited_header_without_eating_pixels(self):
+        path = os.path.join(self.temp_dir, "layout.ppm")
+        for header, raster, expected in (
+            (b"P6 1 1 255 ", bytes((32, 35, 10)), [32.0, 35.0, 10.0]),
+            (b"P6\n1 # width\n1 1023\n", b"\x00\x23\x01\x00\x03\xff", [35.0, 256.0, 1023.0]),
+        ):
+            with self.subTest(header=header):
+                with open(path, "wb") as image:
+                    image.write(header + raster)
+                self.assertEqual(read_ppm(path), (1, 1, expected))
+
     def test_pfm_hdr_roundtrip(self):
         """Test 32-bit floating point PFM round-trip."""
         w, h = 8, 8
