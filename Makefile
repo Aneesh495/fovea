@@ -13,6 +13,8 @@ test:
 verify-mlir:
 	@echo "Verifying generated MLIR suite with $(MLIR_OPT)..."
 	@if command -v $(MLIR_OPT) >/dev/null 2>&1; then \
+		modules=$$(find mlir -type f -name "*.mlir" -print) || exit 1; \
+		if [ -z "$$modules" ]; then echo "No MLIR modules found under mlir/." >&2; exit 1; fi; \
 		find mlir -type f -name "*.mlir" -exec sh -c 'tool=$$1; shift; for module do "$$tool" "$$module" --allow-unregistered-dialect -o /dev/null || exit 1; done' sh "$(MLIR_OPT)" {} + && \
 		echo "All MLIR modules verified successfully."; \
 	else \
