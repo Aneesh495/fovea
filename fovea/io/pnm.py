@@ -3,7 +3,7 @@ Zero-dependency reader and writer for Netpbm PPM (P6/P3) and PFM (Portable Float
 """
 import math
 import struct
-from typing import List, Tuple
+from typing import BinaryIO, List, Tuple
 
 def write_ppm(
     filepath: str,
@@ -29,27 +29,33 @@ def write_ppm(
         f.write(header)
         f.write(body)
 
+def _read_ppm_token(stream: BinaryIO) -> bytes:
+    # Netpbm separates header fields by ASCII whitespace, not lines. Leave
+    # everything after the delimiter that ends Maxval for the binary raster.
+    first = stream.read(1)
+    while first and (first.isspace() or first == b"#"):
+        if first == b"#":
+            stream.readline()
+        first = stream.read(1)
+    token = bytearray()
+    while first and not first.isspace():
+        token.extend(first)
+        first = stream.read(1)
+    if not token or not first:
+        raise ValueError("Incomplete PPM header")
+    return bytes(token)
+
+
 def read_ppm(filepath: str) -> Tuple[int, int, List[float]]:
     """Reads binary PPM (P6) file into float RGB buffer."""
     with open(filepath, "rb") as f:
-        magic = f.readline().strip()
+        magic = _read_ppm_token(f)
         if magic != b"P6":
             raise ValueError(f"Only binary P6 PPM supported, got {magic}")
 
-        line = f.readline()
-        while line.startswith(b"#"):
-            line = f.readline()
-
-        parts = line.split()
-        while len(parts) < 2:
-            parts.extend(f.readline().split())
-        width = int(parts[0])
-        height = int(parts[1])
-
-        max_line = f.readline()
-        while max_line.startswith(b"#"):
-            max_line = f.readline()
-        max_val = int(max_line.strip())
+        width = int(_read_ppm_token(f))
+        height = int(_read_ppm_token(f))
+        max_val = int(_read_ppm_token(f))
 
         expected = width * height * 3
         if max_val <= 255:
