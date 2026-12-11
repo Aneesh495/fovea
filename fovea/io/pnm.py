@@ -58,11 +58,15 @@ def read_ppm(filepath: str) -> Tuple[int, int, List[float]]:
         max_val = int(_read_ppm_token(f))
 
         expected = width * height * 3
+        bytes_expected = expected if max_val <= 255 else expected * 2
+        raw = f.read(bytes_expected)
+        if len(raw) != bytes_expected:
+            raise ValueError(
+                f"Incomplete PPM raster: expected {bytes_expected} bytes, got {len(raw)}"
+            )
         if max_val <= 255:
-            raw = f.read(expected)
             data = [float(b) for b in raw]
         else:
-            raw = f.read(expected * 2)
             data = [float(v) for v in struct.unpack(f">{expected}H", raw)]
 
         return width, height, data
