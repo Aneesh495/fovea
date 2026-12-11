@@ -68,6 +68,15 @@ class TestImageIO(unittest.TestCase):
                     image.write(header + raster)
                 self.assertEqual(read_ppm(path), (1, 1, expected))
 
+    def test_ppm_rejects_short_raster_at_either_sample_width(self):
+        path = os.path.join(self.temp_dir, "partial.ppm")
+        for max_val, raster in ((255, bytes((7, 8))), (1023, bytes((0, 7, 0, 8, 0)))):
+            with self.subTest(max_val=max_val):
+                with open(path, "wb") as image:
+                    image.write(f"P6 1 1 {max_val} ".encode("ascii") + raster)
+                with self.assertRaisesRegex(ValueError, "Incomplete PPM raster"):
+                    read_ppm(path)
+
     def test_pfm_hdr_roundtrip(self):
         """Test 32-bit floating point PFM round-trip."""
         w, h = 8, 8
