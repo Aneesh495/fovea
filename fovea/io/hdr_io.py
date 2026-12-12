@@ -64,8 +64,12 @@ def read_rgbe_hdr(filepath: str) -> Tuple[int, int, List[float]]:
         height = int(parts[1])
         width = int(parts[3])
 
-        expected = width * height
-        raw = f.read(expected * 4)
+        expected_bytes = width * height * 4
+        raw = f.read(expected_bytes)
+        if len(raw) != expected_bytes:
+            raise ValueError(
+                f"Incomplete RGBE raster: expected {expected_bytes} bytes, got {len(raw)}"
+            )
         out = []
         for i in range(0, len(raw), 4):
             re, ge, be, ee = raw[i], raw[i+1], raw[i+2], raw[i+3]
