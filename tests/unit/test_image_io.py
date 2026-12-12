@@ -90,6 +90,17 @@ class TestImageIO(unittest.TestCase):
         for o, r in zip(data, rdata):
             self.assertAlmostEqual(o, r, places=4)
 
+    def test_rgbe_hdr_rejects_incomplete_pixels(self):
+        path = os.path.join(self.temp_dir, "partial.hdr")
+        header = b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 2\n"
+        pixel = bytes((128, 64, 32, 129))
+        for raster in (pixel, pixel + pixel[:-1]):
+            with self.subTest(length=len(raster)):
+                with open(path, "wb") as image:
+                    image.write(header + raster)
+                with self.assertRaisesRegex(ValueError, "Incomplete RGBE raster"):
+                    read_rgbe_hdr(path)
+
     def test_rgbe_hdr_roundtrip(self):
         """Test Radiance RGBE round-trip."""
         w, h = 4, 4
