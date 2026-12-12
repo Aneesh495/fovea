@@ -2,7 +2,7 @@
 Radiance RGBE (.hdr) high dynamic range format reader and writer.
 """
 import math
-import struct
+from numbers import Integral
 from typing import List, Tuple
 
 def _float_to_rgbe(r: float, g: float, b: float) -> Tuple[int, int, int, int]:
@@ -29,7 +29,13 @@ def write_rgbe_hdr(
     height: int,
     rgb_floats: List[float]
 ):
-    """Writes an uncompressed Radiance RGBE (.hdr) file."""
+    """Write an uncompressed Radiance RGBE file with exactly width × height pixels."""
+    if any(isinstance(d, bool) or not isinstance(d, Integral) or d <= 0 for d in (width, height)):
+        raise ValueError("RGBE output requires positive integer dimensions")
+    expected_channels = int(width) * int(height) * 3
+    if len(rgb_floats) != expected_channels:
+        raise ValueError(f"RGBE output expected {expected_channels} RGB channels, got {len(rgb_floats)}")
+
     header = (
         "#?RADIANCE\n"
         "FORMAT=32-bit_rle_rgbe\n"
