@@ -77,6 +77,33 @@ class TestImageIO(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Incomplete PPM raster"):
                     read_ppm(path)
 
+    def test_ppm_rejects_invalid_geometry_or_scale(self):
+        path = os.path.join(self.temp_dir, "invalid.ppm")
+        for header, message in (
+            (b"P6 0 1 255 ", "PPM dimensions must be positive"),
+            (b"P6 1 1 0 ", "PPM maximum sample value"),
+        ):
+            with self.subTest(header=header):
+                with open(path, "wb") as image:
+                    image.write(header + bytes((1, 2, 3)))
+                with self.assertRaisesRegex(ValueError, message):
+                    read_ppm(path)
+
+    def test_pfm_rejects_incomplete_and_invalid_images(self):
+        path = os.path.join(self.temp_dir, "invalid.pfm")
+        for payload, message in (
+            (b"PF\n1 1\n-1\n" + b"\x00" * 8, "Incomplete PFM raster"),
+            (b"PF\n0 1\n-1\n", "PFM dimensions must be positive"),
+            (b"PF\n1\n-1\n", "PFM dimension line"),
+            (b"PF\n1 1\n0\n" + b"\x00" * 12, "PFM scale must be finite and nonzero"),
+            (b"PF\n1 1\nnan\n" + b"\x00" * 12, "PFM scale must be finite and nonzero"),
+        ):
+            with self.subTest(payload=payload):
+                with open(path, "wb") as image:
+                    image.write(payload)
+                with self.assertRaisesRegex(ValueError, message):
+                    read_pfm(path)
+
     def test_pfm_hdr_roundtrip(self):
         """Test 32-bit floating point PFM round-trip."""
         w, h = 8, 8
