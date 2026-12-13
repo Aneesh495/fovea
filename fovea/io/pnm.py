@@ -56,6 +56,10 @@ def read_ppm(filepath: str) -> Tuple[int, int, List[float]]:
         width = int(_read_ppm_token(f))
         height = int(_read_ppm_token(f))
         max_val = int(_read_ppm_token(f))
+        if width <= 0 or height <= 0:
+            raise ValueError("PPM dimensions must be positive")
+        if not 1 <= max_val <= 65535:
+            raise ValueError("PPM maximum sample value must be between 1 and 65535")
 
         expected = width * height * 3
         bytes_expected = expected if max_val <= 255 else expected * 2
@@ -110,15 +114,25 @@ def read_pfm(filepath: str) -> Tuple[int, int, List[float]]:
         while line2.startswith(b"#"):
             line2 = f.readline()
         dims = line2.split()
-        width = int(dims[0])
-        height = int(dims[1])
+        if len(dims) != 2:
+            raise ValueError("PFM dimension line must contain width and height")
+        width, height = map(int, dims)
+        if width <= 0 or height <= 0:
+            raise ValueError("PFM dimensions must be positive")
 
         line3 = f.readline().strip()
         scale = float(line3)
+        if not math.isfinite(scale) or scale == 0:
+            raise ValueError("PFM scale must be finite and nonzero")
         endian = "<" if scale < 0 else ">"
 
         expected = width * height * 3
-        raw = f.read(expected * 4)
+        byte_count = expected * 4
+        raw = f.read(byte_count)
+        if len(raw) != byte_count:
+            raise ValueError(
+                f"Incomplete PFM raster: expected {byte_count} bytes, got {len(raw)}"
+            )
         floats = list(struct.unpack(f"{endian}{expected}f", raw))
 
         # Invert scanlines back to top-to-bottom
