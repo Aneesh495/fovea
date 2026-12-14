@@ -27,6 +27,17 @@ class TestTonemap(unittest.TestCase):
             self.assertGreaterEqual(v, 0.0)
             self.assertLessEqual(v, 1.0)
 
+    def test_drago_maps_negative_luminance_to_black(self):
+        positive = [1.0, 2.0, 3.0]
+        for shadow in ([-0.1, -0.1, -0.1], [0.5, -0.5, 0.4]):
+            with self.subTest(shadow=shadow):
+                mapped = tone_map_drago(shadow + positive)
+                self.assertEqual(mapped[:3], [0.0, 0.0, 0.0])
+                self.assertEqual(mapped[3:], tone_map_drago(positive))
+
+    def test_drago_all_dark_frame_has_no_negative_output(self):
+        self.assertEqual(tone_map_drago([-0.1, -0.2, -0.3]), [0.0, 0.0, 0.0])
+
     def test_aces_filmic_curve(self):
         # Test toe (near black), midtone, and highlight rolloff
         samples = [0.0, 0.18, 1.0, 10.0]
