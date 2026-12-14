@@ -52,7 +52,7 @@ def tone_map_drago(
             max_lum = lum
 
     if max_lum <= eps:
-        return list(rgb)
+        return [min(1.0, max(0.0, channel)) for channel in rgb]
 
     log_max_lum = math.log10(max_lum + 1.0)
     bias_power = math.log(bias) / math.log(0.5)
@@ -61,6 +61,10 @@ def tone_map_drago(
     for i in range(0, len(rgb), 3):
         r, g, b = rgb[i], rgb[i + 1], rgb[i + 2]
         lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        # Signed RGB can come from color transforms. A nonpositive
+        # luminance has no real-valued logarithmic/bias mapping.
+        if lum <= 0.0:
+            continue
         norm_lum = lum / max_lum
         denom = math.log(2.0 + 8.0 * (norm_lum ** bias_power))
         l_d = (math.log(lum + 1.0) / denom) / log_max_lum
