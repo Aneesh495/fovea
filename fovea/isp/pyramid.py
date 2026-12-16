@@ -84,7 +84,7 @@ def build_gaussian_pyramid(
     cur_img, cur_w, cur_h = image, width, height
 
     for _ in range(1, levels):
-        if cur_w <= 2 or cur_h <= 2:
+        if cur_w <= 2 and cur_h <= 2:
             break
         down, cur_w, cur_h = _pyr_down_single(cur_img, cur_w, cur_h)
         pyramid.append((down, cur_w, cur_h))
