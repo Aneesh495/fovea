@@ -21,6 +21,23 @@ class TestPyramid(unittest.TestCase):
         self.assertEqual((pyr[2][1], pyr[2][2]), (16, 12))
         self.assertEqual((pyr[3][1], pyr[3][2]), (8, 6))
 
+    def test_pyramids_keep_reducing_the_long_axis(self):
+        for w, h, expected in (
+            (1, 9, [(1, 9), (1, 4), (1, 2)]),
+            (9, 1, [(9, 1), (4, 1), (2, 1)]),
+            (2, 11, [(2, 11), (1, 5), (1, 2)]),
+        ):
+            with self.subTest(width=w, height=h):
+                image = [float(i) / (w * h) for i in range(w * h)]
+                gaussian = build_gaussian_pyramid(image, w, h, levels=10)
+                self.assertEqual([(x, y) for _, x, y in gaussian], expected)
+                lap = build_laplacian_pyramid(image, w, h, levels=10)
+                self.assertEqual([(x, y) for _, x, y in lap], expected)
+                reconstructed = reconstruct_laplacian_pyramid(lap)
+                self.assertEqual(len(reconstructed), len(image))
+                for actual, wanted in zip(reconstructed, image):
+                    self.assertAlmostEqual(actual, wanted, places=12)
+
     def test_laplacian_pyramid_reconstruction(self):
         w, h = 32, 32
         img = [float((x * 3 + y * 7) % 256) / 255.0 for y in range(h) for x in range(w)]
