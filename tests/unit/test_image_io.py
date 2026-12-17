@@ -44,6 +44,20 @@ class TestImageIO(unittest.TestCase):
         for original, restored in zip(data, loaded.data):
             self.assertEqual(original, int(restored))
 
+    def test_ppm_rejects_out_of_range_samples_without_scaling_valid_samples(self):
+        import struct
+        path = os.path.join(self.temp_dir, "submax.ppm")
+        for maximum, invalid in ((100, bytes((10, 100, 101))),
+                                 (1023, struct.pack(">3H", 10, 1023, 1024))):
+            with self.subTest(maximum=maximum):
+                with open(path, "wb") as out:
+                    out.write(f"P6\n1 1\n{maximum}\n".encode("ascii") + invalid)
+                with self.assertRaisesRegex(ValueError, "sample exceeds Maxval"):
+                    read_ppm(path)
+        with open(path, "wb") as out:
+            out.write(b"P6\n1 1\n100\n" + bytes((10, 35, 100)))
+        self.assertEqual(read_ppm(path), (1, 1, [10.0, 35.0, 100.0]))
+
     def test_ppm_roundtrip_8bit(self):
         """Test 8-bit binary PPM round-trip."""
         w, h = 16, 16
