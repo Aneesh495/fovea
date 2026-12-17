@@ -68,12 +68,10 @@ def read_ppm(filepath: str) -> Tuple[int, int, List[float]]:
             raise ValueError(
                 f"Incomplete PPM raster: expected {bytes_expected} bytes, got {len(raw)}"
             )
-        if max_val <= 255:
-            data = [float(b) for b in raw]
-        else:
-            data = [float(v) for v in struct.unpack(f">{expected}H", raw)]
-
-        return width, height, data
+        samples = raw if max_val <= 255 else struct.unpack(f">{expected}H", raw)
+        if max_val not in (255, 65535) and max(samples) > max_val:
+            raise ValueError(f"PPM sample exceeds Maxval {max_val}")
+        return width, height, [float(value) for value in samples]
 
 def write_pfm(
     filepath: str,
