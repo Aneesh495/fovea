@@ -112,6 +112,8 @@ Every single `.mlir` file is validated for syntax and semantic compliance:
 make verify-mlir
 ```
 
+This target fails if the verifier is absent rather than reporting a skipped check as a pass.
+
 ---
 
 ## Performance Benchmarks

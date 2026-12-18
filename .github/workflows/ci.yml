@@ -38,6 +38,9 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p "test_*.py"
 
+      - name: Verify the generated MLIR modules
+        run: make verify-mlir
+
       - name: Execute example pipelines
         run: |
           python3 examples/01_raw_to_rgb_quickstart.py
