@@ -43,6 +43,10 @@ class RawBayerImage:
 
 def write_raw_bayer(image: RawBayerImage, filepath: str):
     """Writes raw Bayer mosaic into a compact binary format with a 32-byte header."""
+    expected_pixels = image.width * image.height
+    if len(image.data) != expected_pixels:
+        raise ValueError(f"Raw Bayer output expected {expected_pixels} pixels, got {len(image.data)}")
+
     header = bytearray(32)
     header[0:8] = MAGIC_RAW
     # Format: width(u32), height(u32), bit_depth(u16), cfa(4s), black_level(f32), white_level(f32)
