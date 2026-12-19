@@ -44,6 +44,20 @@ class TestImageIO(unittest.TestCase):
         for original, restored in zip(data, loaded.data):
             self.assertEqual(original, int(restored))
 
+    def test_raw_bayer_writer_preserves_existing_file_if_pixel_count_is_wrong(self):
+        path = os.path.join(self.temp_dir, "existing.fraw")
+        original = RawBayerImage(width=2, height=2, data=[1.0, 2.0, 3.0, 4.0])
+        write_raw_bayer(original, path)
+
+        for count in (3, 5):
+            with self.subTest(count=count):
+                # A caller can edit the public pixel list after construction.
+                invalid = RawBayerImage(width=2, height=2)
+                invalid.data[:] = [7.0] * count
+                with self.assertRaisesRegex(ValueError, "expected 4 pixels"):
+                    write_raw_bayer(invalid, path)
+                self.assertEqual(read_raw_bayer(path).data, original.data)
+
     def test_ppm_rejects_out_of_range_samples_without_scaling_valid_samples(self):
         import struct
         path = os.path.join(self.temp_dir, "submax.ppm")
