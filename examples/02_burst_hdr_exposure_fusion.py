@@ -24,7 +24,7 @@ def main():
     fused = fuse_exposure_brackets(brackets, w, h, w_contrast=1.0, w_saturation=1.0, w_exposedness=1.0)
 
     out_file = "hdr_fusion_output.ppm"
-    write_ppm(out_file, w, h, fused)
+    write_ppm(out_file, w, h, fused, normalized=True)
     print(f"Saved fused HDR image to {out_file}")
 
 if __name__ == "__main__":
