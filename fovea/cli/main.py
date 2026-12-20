@@ -42,7 +42,7 @@ def cmd_demo(args):
 
     out_path = args.output or "fovea_demo_output.ppm"
     print(f"[4/4] Writing output RGB image to {out_path}...")
-    write_ppm(out_path, w, h, rgb_out, max_val=255)
+    write_ppm(out_path, w, h, rgb_out, max_val=255, normalized=True)
 
     print("-----------------------------------------------------------------")
     print(f"SUCCESS: Processed {w}x{h} frame ({w * h / 1e6:.2f} Megapixels) in {elapsed_ms:.2f} ms")
