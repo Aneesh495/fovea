@@ -54,21 +54,25 @@ def write_rgbe_hdr(
         f.write(pixels)
 
 def read_rgbe_hdr(filepath: str) -> Tuple[int, int, List[float]]:
-    """Reads basic Radiance RGBE file."""
+    """Read a flat Radiance RGBE raster in top-to-bottom, left-to-right order."""
     with open(filepath, "rb") as f:
-        header = b""
         while True:
             line = f.readline()
             if not line:
+                raise ValueError("Missing RGBE resolution line")
+            fields = line.split()
+            if fields and fields[0] in (b"-Y", b"+Y", b"-X", b"+X"):
                 break
-            if line.startswith(b"-Y"):
-                dim_line = line
-                break
-            header += line
 
-        parts = dim_line.split()
-        height = int(parts[1])
-        width = int(parts[3])
+        if len(fields) != 4 or fields[0] != b"-Y" or fields[2] != b"+X":
+            raise ValueError("Expected RGBE resolution in the form -Y height +X width")
+        try:
+            height = int(fields[1])
+            width = int(fields[3])
+        except ValueError as error:
+            raise ValueError("RGBE dimensions must be integers") from error
+        if width <= 0 or height <= 0:
+            raise ValueError("RGBE dimensions must be positive")
 
         expected_bytes = width * height * 4
         raw = f.read(expected_bytes)
