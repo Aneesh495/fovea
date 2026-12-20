@@ -10,19 +10,21 @@ def write_ppm(
     width: int,
     height: int,
     rgb_data: List[float],
-    max_val: int = 255
+    max_val: int = 255,
+    *,
+    normalized: bool = False,
 ):
-    """Writes 8-bit or 16-bit binary PPM (P6) file."""
+    """Write binary PPM samples, optionally scaling normalized RGB by Maxval."""
     if width <= 0 or height <= 0 or len(rgb_data) != width * height * 3:
         raise ValueError("PPM requires positive dimensions and three samples per pixel")
     if not 1 <= max_val <= 65535:
         raise ValueError("PPM maximum sample value must be between 1 and 65535")
     header = f"P6\n{width} {height}\n{max_val}\n".encode("ascii")
+    scale = max_val if normalized else 1
+    clamped = [min(max(0, int(round(v * scale))), max_val) for v in rgb_data]
     if max_val <= 255:
-        clamped = [min(max(0, int(round(v))), max_val) for v in rgb_data]
         body = bytes(clamped)
     else:
-        clamped = [min(max(0, int(round(v))), max_val) for v in rgb_data]
         body = struct.pack(f">{len(clamped)}H", *clamped)
 
     with open(filepath, "wb") as f:

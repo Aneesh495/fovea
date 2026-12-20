@@ -39,7 +39,7 @@ def main():
     rgb = pipeline.process(noisy_raw)
 
     out_file = "quickstart_output.ppm"
-    write_ppm(out_file, w, h, rgb)
+    write_ppm(out_file, w, h, rgb, normalized=True)
     print(f"Saved processed RGB image to {out_file} ({len(rgb)} values)")
 
 if __name__ == "__main__":

@@ -85,6 +85,13 @@ class TestImageIO(unittest.TestCase):
         for o, r in zip(data, rdata):
             self.assertEqual(int(o), int(r))
 
+    def test_ppm_normalized_samples_scale_to_declared_maxval(self):
+        path = os.path.join(self.temp_dir, "normalized.ppm")
+        for maximum, midpoint in ((255, 128), (1023, 512)):
+            with self.subTest(maximum=maximum):
+                write_ppm(path, 1, 1, [0.0, 0.5, 1.0], max_val=maximum, normalized=True)
+                self.assertEqual(read_ppm(path), (1, 1, [0.0, float(midpoint), float(maximum)]))
+
     def test_ppm_reads_whitespace_delimited_header_without_eating_pixels(self):
         path = os.path.join(self.temp_dir, "layout.ppm")
         for header, raster, expected in (
