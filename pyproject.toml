@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fovea"
-version = "0.1.0"
+version = "0.1.1"
 description = "A multi-level intermediate representation compiler and domain-specific code generator for high-throughput computational photography, Bayer demosaicing, and real-time image signal processing"
 readme = "README.md"
 requires-python = ">=3.10"
