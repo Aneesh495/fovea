@@ -27,13 +27,17 @@ class RawBayerImage:
         if width <= 0 or height <= 0:
             raise ValueError(f"Invalid dimensions: {width}x{height}")
 
+        expected_pixels = width * height
+        if data is not None and len(data) != expected_pixels:
+            raise ValueError(f"Raw Bayer image expected {expected_pixels} pixels, got {len(data)}")
+
         self.width = width
         self.height = height
         self.cfa_pattern = cfa_pattern
         self.bit_depth = bit_depth
         self.black_level = black_level
         self.white_level = white_level
-        self.data: List[float] = data if data is not None else [0.0] * (width * height)
+        self.data: List[float] = data if data is not None else [0.0] * expected_pixels
 
     def get_pixel(self, x: int, y: int) -> float:
         return self.data[y * self.width + x]
