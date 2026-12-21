@@ -24,5 +24,31 @@ class TestHDR(unittest.TestCase):
             self.assertGreaterEqual(v, 0.0)
             self.assertLessEqual(v, 1.0)
 
+    def test_contrast_prefers_detail_and_can_be_disabled(self):
+        def rgb(values):
+            return [channel for value in values for channel in (value,) * 3]
+
+        flat = rgb([0.2, 0.2, 0.2])
+        detailed = rgb([0.2, 0.8, 0.2])
+        weighted = fuse_exposure_brackets(
+            [flat, detailed], 3, 1, w_saturation=0, w_exposedness=0
+        )
+        unweighted = fuse_exposure_brackets(
+            [flat, detailed], 3, 1, w_contrast=0, w_saturation=0, w_exposedness=0
+        )
+        self.assertAlmostEqual(unweighted[3], 0.5)
+        self.assertGreater(weighted[3], 0.79)
+        self.assertGreater(fuse_exposure_brackets([flat, detailed], 3, 1)[3], 0.79)
+        self.assertAlmostEqual(weighted[0], 0.2)
+        self.assertAlmostEqual(weighted[6], 0.2)
+
+    def test_flat_single_pixel_exposures_still_blend(self):
+        out = fuse_exposure_brackets(
+            [[0.2] * 3, [0.8] * 3], 1, 1, w_saturation=0, w_exposedness=0
+        )
+        for channel in out:
+            self.assertAlmostEqual(channel, 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
