@@ -44,6 +44,13 @@ class TestImageIO(unittest.TestCase):
         for original, restored in zip(data, loaded.data):
             self.assertEqual(original, int(restored))
 
+    def test_raw_bayer_constructor_checks_shape_of_supplied_pixels(self):
+        for count in (0, 3, 5):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "expected 4 pixels"):
+                RawBayerImage(width=2, height=2, data=[7.0] * count)
+        self.assertEqual(RawBayerImage(width=2, height=2).data, [0.0] * 4)
+        self.assertEqual(RawBayerImage(width=2, height=2, data=[7.0] * 4).data, [7.0] * 4)
+
     def test_raw_bayer_writer_preserves_existing_file_if_pixel_count_is_wrong(self):
         path = os.path.join(self.temp_dir, "existing.fraw")
         original = RawBayerImage(width=2, height=2, data=[1.0, 2.0, 3.0, 4.0])
