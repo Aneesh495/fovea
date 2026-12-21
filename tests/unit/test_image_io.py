@@ -204,3 +204,16 @@ class TestImageIO(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBayerPixelCoordinates(unittest.TestCase):
+    def test_coordinates_do_not_wrap_into_adjacent_rows(self):
+        image = RawBayerImage(2, 2, data=[10.0, 20.0, 30.0, 40.0])
+        for x, y in [(-1, 0), (2, 0), (0, -1), (0, 2)]:
+            with self.assertRaises(IndexError):
+                image.get_pixel(x, y)
+            with self.assertRaises(IndexError):
+                image.set_pixel(x, y, 99.0)
+        self.assertEqual(image.data, [10.0, 20.0, 30.0, 40.0])
+        image.set_pixel(1, 1, 50.0)
+        self.assertEqual(image.get_pixel(1, 1), 50.0)
