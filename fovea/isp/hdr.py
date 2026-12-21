@@ -17,6 +17,8 @@ def _compute_weight_map(
     """Computes quality weight for each pixel based on contrast, saturation, and well-exposedness."""
     weights = [0.0] * (width * height)
     two_sig2 = 2.0 * sigma_exp * sigma_exp
+    luma = [0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2]
+            for i in range(0, width * height * 3, 3)] if w_contrast else None
 
     for y in range(height):
         for x in range(width):
@@ -34,11 +36,21 @@ def _compute_weight_map(
             e_b = math.exp(-((b - 0.5)**2) / two_sig2)
             exposedness = e_r * e_g * e_b
 
-            # 3. Contrast (local difference from neighbor)
+            # 3. Absolute luminance Laplacian, with edge replication.
+            i = y * width + x
             contrast = 1.0
+            if luma is not None:
+                left = y * width + max(0, x - 1)
+                right = y * width + min(width - 1, x + 1)
+                above = max(0, y - 1) * width + x
+                below = min(height - 1, y + 1) * width + x
+                contrast = abs((luma[i] - luma[left]) + (luma[i] - luma[right])
+                               + (luma[i] - luma[above]) + (luma[i] - luma[below]))
 
-            w = (contrast ** w_contrast) * (sat ** w_saturation) * (exposedness ** w_exposedness)
-            weights[y * width + x] = max(1e-12, w)
+            # Floor each factor so grayscale saturation cannot erase contrast.
+            weights[i] = (max(1e-12, contrast) ** w_contrast
+                          * max(1e-12, sat) ** w_saturation
+                          * max(1e-12, exposedness) ** w_exposedness)
 
     return weights
 
@@ -68,9 +80,9 @@ def fuse_exposure_brackets(
     norm_weights = [[0.0] * num_pixels for _ in range(num_brackets)]
     for i in range(num_pixels):
         sum_w = sum(weight_maps[k][i] for k in range(num_brackets))
-        inv_sum = 1.0 / sum_w if sum_w > 0 else 1.0 / num_brackets
         for k in range(num_brackets):
-            norm_weights[k][i] = weight_maps[k][i] * inv_sum
+            norm_weights[k][i] = (weight_maps[k][i] / sum_w if sum_w > 0
+                                  else 1.0 / num_brackets)
 
     # Blend brackets using normalized weights
     fused = [0.0] * (num_pixels * 3)
