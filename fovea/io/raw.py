@@ -39,11 +39,16 @@ class RawBayerImage:
         self.white_level = white_level
         self.data: List[float] = data if data is not None else [0.0] * expected_pixels
 
+    def _pixel_index(self, x: int, y: int) -> int:
+        if not (0 <= x < self.width and 0 <= y < self.height):
+            raise IndexError(f"Pixel ({x}, {y}) is outside {self.width}x{self.height} image")
+        return y * self.width + x
+
     def get_pixel(self, x: int, y: int) -> float:
-        return self.data[y * self.width + x]
+        return self.data[self._pixel_index(x, y)]
 
     def set_pixel(self, x: int, y: int, value: float):
-        self.data[y * self.width + x] = value
+        self.data[self._pixel_index(x, y)] = value
 
 def write_raw_bayer(image: RawBayerImage, filepath: str):
     """Writes raw Bayer mosaic into a compact binary format with a 32-byte header."""
