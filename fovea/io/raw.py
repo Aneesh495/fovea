@@ -91,6 +91,10 @@ def read_raw_bayer(filepath: str) -> RawBayerImage:
             "<IIH4sff", header, 8
         )
         cfa_pattern = cfa_bytes.decode("ascii").rstrip("\x00")
+        if bit_depth not in (8, 10, 12, 14, 16):
+            raise ValueError(f"Unsupported bit depth: {bit_depth}")
+        if width <= 0 or height <= 0:
+            raise ValueError(f"Invalid dimensions: {width}x{height}")
 
         expected_pixels = width * height
         pixel_bytes = f.read(expected_pixels * 2)
@@ -98,6 +102,9 @@ def read_raw_bayer(filepath: str) -> RawBayerImage:
             raise ValueError("Truncated raw pixel payload")
 
         raw_shorts = struct.unpack(f"<{expected_pixels}H", pixel_bytes)
+        maximum = (1 << bit_depth) - 1
+        if any(sample > maximum for sample in raw_shorts):
+            raise ValueError("Raw Bayer sample exceeds declared bit depth")
         data = [float(v) for v in raw_shorts]
 
         return RawBayerImage(
