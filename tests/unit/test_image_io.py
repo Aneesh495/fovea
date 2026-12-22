@@ -44,6 +44,30 @@ class TestImageIO(unittest.TestCase):
         for original, restored in zip(data, loaded.data):
             self.assertEqual(original, int(restored))
 
+    def test_raw_reader_rejects_samples_exceeding_declared_bit_depth(self):
+        import struct
+        path = os.path.join(self.temp_dir, "out-of-range.fraw")
+        for depth in (8, 10, 12, 14):
+            with self.subTest(depth=depth):
+                maximum = (1 << depth) - 1
+                image = RawBayerImage(1, 1, bit_depth=depth, data=[float(maximum)])
+                write_raw_bayer(image, path)
+                self.assertEqual(read_raw_bayer(path).data, [float(maximum)])
+                with open(path, "r+b") as handle:
+                    handle.seek(32)
+                    handle.write(struct.pack("<H", maximum + 1))
+                with self.assertRaisesRegex(ValueError, "sample exceeds declared bit depth"):
+                    read_raw_bayer(path)
+
+    def test_raw_invalid_bit_depth_is_rejected_before_payload_read(self):
+        import struct
+        path = os.path.join(self.temp_dir, "invalid-depth.fraw")
+        header = b"FOVEARAW" + struct.pack("<IIH4sff", 1, 1, 9, b"RGGB", 0.0, 511.0)
+        with open(path, "wb") as handle:
+            handle.write(header.ljust(32, b"\x00"))
+        with self.assertRaisesRegex(ValueError, "Unsupported bit depth"):
+            read_raw_bayer(path)
+
     def test_raw_bayer_constructor_checks_shape_of_supplied_pixels(self):
         for count in (0, 3, 5):
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, "expected 4 pixels"):
