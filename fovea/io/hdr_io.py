@@ -2,6 +2,7 @@
 Radiance RGBE (.hdr) high dynamic range format reader and writer.
 """
 import math
+import os
 from numbers import Integral
 from typing import List, Tuple
 
@@ -75,6 +76,9 @@ def read_rgbe_hdr(filepath: str) -> Tuple[int, int, List[float]]:
             raise ValueError("RGBE dimensions must be positive")
 
         expected_bytes = width * height * 4
+        available = os.fstat(f.fileno()).st_size - f.tell()
+        if available < expected_bytes:
+            raise ValueError(f"Incomplete RGBE raster: expected {expected_bytes} bytes, got {available}")
         raw = f.read(expected_bytes)
         if len(raw) != expected_bytes:
             raise ValueError(

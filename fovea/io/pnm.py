@@ -2,6 +2,7 @@
 Zero-dependency reader and writer for Netpbm PPM (P6/P3) and PFM (Portable Float Map).
 """
 import math
+import os
 import struct
 from typing import BinaryIO, List, Tuple
 
@@ -65,6 +66,9 @@ def read_ppm(filepath: str) -> Tuple[int, int, List[float]]:
 
         expected = width * height * 3
         bytes_expected = expected if max_val <= 255 else expected * 2
+        available = os.fstat(f.fileno()).st_size - f.tell()
+        if available < bytes_expected:
+            raise ValueError(f"Incomplete PPM raster: expected {bytes_expected} bytes, got {available}")
         raw = f.read(bytes_expected)
         if len(raw) != bytes_expected:
             raise ValueError(
@@ -128,6 +132,9 @@ def read_pfm(filepath: str) -> Tuple[int, int, List[float]]:
 
         expected = width * height * 3
         byte_count = expected * 4
+        available = os.fstat(f.fileno()).st_size - f.tell()
+        if available < byte_count:
+            raise ValueError(f"Incomplete PFM raster: expected {byte_count} bytes, got {available}")
         raw = f.read(byte_count)
         if len(raw) != byte_count:
             raise ValueError(
