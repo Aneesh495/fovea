@@ -2,6 +2,7 @@
 Raw Bayer sensor image container and zero-dependency binary serializer.
 Handles 10-bit, 12-bit, 14-bit, and 16-bit raw mosaic frames with custom metadata.
 """
+import os
 import struct
 from typing import List, Optional, Tuple
 
@@ -97,6 +98,8 @@ def read_raw_bayer(filepath: str) -> RawBayerImage:
             raise ValueError(f"Invalid dimensions: {width}x{height}")
 
         expected_pixels = width * height
+        if os.fstat(f.fileno()).st_size - f.tell() < expected_pixels * 2:
+            raise ValueError("Truncated raw pixel payload")
         pixel_bytes = f.read(expected_pixels * 2)
         if len(pixel_bytes) < expected_pixels * 2:
             raise ValueError("Truncated raw pixel payload")

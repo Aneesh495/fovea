@@ -241,3 +241,24 @@ class TestBayerPixelCoordinates(unittest.TestCase):
         self.assertEqual(image.data, [10.0, 20.0, 30.0, 40.0])
         image.set_pixel(1, 1, 50.0)
         self.assertEqual(image.get_pixel(1, 1), 50.0)
+
+
+class TestOversizedRasterHeaders(unittest.TestCase):
+    def test_declared_size_larger_than_file_is_rejected_before_allocating(self):
+        import struct
+        from pathlib import Path
+        n = 4294967295
+        cases = [
+            (read_ppm, f"P6\n{n} {n}\n255\n".encode(), "Incomplete PPM raster"),
+            (read_pfm, f"PF\n{n} {n}\n-1\n".encode(), "Incomplete PFM raster"),
+            (read_rgbe_hdr, f"#?RADIANCE\n\n-Y {n} +X {n}\n".encode(), "Incomplete RGBE raster"),
+            (read_raw_bayer, (b"FOVEARAW" + struct.pack("<IIH4sff", n, n, 12, b"RGGB", 0, 4095)).ljust(32, b"\x00"),
+             "Truncated raw pixel payload"),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "oversized"
+            for reader, payload, message in cases:
+                with self.subTest(reader=reader.__name__):
+                    path.write_bytes(payload)
+                    with self.assertRaisesRegex(ValueError, message):
+                        reader(str(path))
