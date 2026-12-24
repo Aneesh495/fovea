@@ -235,3 +235,16 @@ write_ppm_p6("output_colorchecker.ppm", width=1280, height=720, rgb_data=rgb_out
 ## License
 
 This project is licensed under the Apache License 2.0 with LLVM Exceptions. See [LICENSE](LICENSE) for details.
+
+To check localized image-processing errors that a frame-wide RMSE may
+hide, compare two equivalent PFM RGB buffers in the same sample units:
+
+```sh
+python -m fovea.cli.main compare-pfm reference.pfm candidate.pfm --tile-size 32
+```
+
+The JSON report includes pooled sample RMSE, the square root of the
+mean tile MSE (each clipped tile weighted equally), and the worst tile
+rectangle and RMSE. A tiny erroneous edge tile can have a small effect
+on the pooled value. These are descriptive diagnostics, not a universal
+acceptance threshold or a perceptual quality metric.
