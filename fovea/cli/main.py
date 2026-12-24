@@ -4,12 +4,14 @@ Enables running raw sensor processing, inspecting intermediate MLIR passes,
 benchmarking throughput, and generating synthetic calibration targets.
 """
 import argparse
+import json
 import sys
 import time
 from importlib.resources import files
 from pathlib import Path
 from ..io.raw import read_raw_bayer, write_raw_bayer
-from ..io.pnm import write_ppm
+from ..io.pnm import write_ppm, read_pfm
+from ..io.quality import regional_rmse
 from ..io.synthetic import generate_color_checker_chart, bayer_mosaic, add_sensor_noise
 from ..isp.pipeline import ISPPipeline, ISPPipelineConfig
 from ..compiler.pass_manager import find_mlir_opt
@@ -48,6 +50,14 @@ def cmd_demo(args):
     print(f"SUCCESS: Processed {w}x{h} frame ({w * h / 1e6:.2f} Megapixels) in {elapsed_ms:.2f} ms")
     print(f"Throughput: {(w * h) / (elapsed_ms / 1000.0) / 1e6:.2f} Megapixels/second")
     print("=================================================================")
+
+def cmd_compare_pfm(args):
+    width, height, reference = read_pfm(args.reference)
+    w2, h2, candidate = read_pfm(args.candidate)
+    if (width, height) != (w2, h2):
+        raise ValueError("PFM dimensions must match")
+    print(json.dumps(regional_rmse(width, height, reference, candidate, args.tile_size)))
+
 
 def cmd_inspect(args):
     stage = args.stage.lower()
@@ -98,10 +108,16 @@ def main(argv=None):
     p_inspect.add_argument("stage", choices=["dialect", "mhc", "bilateral", "hdr", "aces", "pipeline"])
     p_inspect.set_defaults(func=cmd_inspect)
 
+    p_compare = subparsers.add_parser("compare-pfm", help="Compare pooled and regional RGB errors")
+    p_compare.add_argument("reference")
+    p_compare.add_argument("candidate")
+    p_compare.add_argument("--tile-size", type=int, default=32)
+    p_compare.set_defaults(func=cmd_compare_pfm)
+
     args = parser.parse_args(argv)
     try:
         args.func(args)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         parser.exit(1, f"fovea: {exc}\n")
 
 if __name__ == "__main__":
