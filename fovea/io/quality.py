@@ -2,6 +2,18 @@
 import math
 
 
+def _rms(values, counts=None):
+    """Scale by the maximum magnitude before squaring, preserving subnormals."""
+    scale = max(values, default=0.)
+    if scale == 0:
+        return 0.
+    if counts is None:
+        return scale * math.sqrt(math.fsum((value/scale)**2 for value in values)/len(values))
+    total = sum(counts)
+    return scale * math.sqrt(math.fsum((value/scale)**2 * count/total
+                                       for value, count in zip(values, counts)))
+
+
 def regional_rmse(width, height, reference, candidate, tile_size=32):
     """Return pooled, equal-tile, and worst-tile RMSE in sample units.
 
@@ -23,16 +35,29 @@ def regional_rmse(width, height, reference, candidate, tile_size=32):
         h = min(tile_size, height - y)
         for x in range(0, width, tile_size):
             w = min(tile_size, width - x)
-            errors = ((candidate[i] - reference[i]) ** 2
-                      for row in range(y, y+h)
-                      for i in range((row*width+x)*3, (row*width+x+w)*3))
-            total = math.fsum(errors)
+            def differences(halve=False):
+                for row in range(y, y+h):
+                    for i in range((row*width+x)*3, (row*width+x+w)*3):
+                        if halve:
+                            yield abs(candidate[i]*.5 - reference[i]*.5)
+                        else:
+                            yield abs(candidate[i] - reference[i])
+
+            errors = list(differences())
+            factor = 1.
+            if any(not math.isfinite(value) for value in errors):
+                errors = list(differences(halve=True))
+                factor = 2.
+            rmse = _rms(errors) * factor
+            if not math.isfinite(rmse):
+                raise ValueError("Tile RMSE is not representable as a finite float")
             count = w*h*3
-            tiles.append((total, count, {"x":x,"y":y,"width":w,"height":h,
-                                         "rmse":math.sqrt(total/count)}))
+            tiles.append((rmse, count, {"x":x,"y":y,"width":w,"height":h,
+                                       "rmse":rmse}))
+    magnitudes = [t[0] for t in tiles]
     return {
-        "pooled_rmse": math.sqrt(math.fsum(t[0] for t in tiles)/expected),
-        "balanced_tile_rmse": math.sqrt(math.fsum(t[0]/t[1] for t in tiles)/len(tiles)),
+        "pooled_rmse": _rms(magnitudes, [t[1] for t in tiles]),
+        "balanced_tile_rmse": _rms(magnitudes),
         "worst_tile": max((t[2] for t in tiles),key=lambda t:t["rmse"]),
         "tile_count":len(tiles),
         "tile_size":tile_size,
