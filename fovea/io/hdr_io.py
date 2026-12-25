@@ -37,6 +37,19 @@ def write_rgbe_hdr(
     if len(rgb_floats) != expected_channels:
         raise ValueError(f"RGBE output expected {expected_channels} RGB channels, got {len(rgb_floats)}")
 
+    # RGBE has an eight-bit biased shared exponent. Reject values outside
+    # its finite upper range before quantization or touching the output.
+    maximum = math.ldexp(255.0, 119)
+    for value in rgb_floats:
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, OverflowError) as error:
+            raise ValueError("RGBE samples must be finite numeric values") from error
+        if not finite:
+            raise ValueError("RGBE samples must be finite numeric values")
+        if value > maximum:
+            raise ValueError("RGBE sample exceeds the representable upper range")
+
     header = (
         "#?RADIANCE\n"
         "FORMAT=32-bit_rle_rgbe\n"
