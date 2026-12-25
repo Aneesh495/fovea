@@ -16,13 +16,18 @@ def write_ppm(
     normalized: bool = False,
 ):
     """Write binary PPM samples, optionally scaling normalized RGB by Maxval."""
-    if width <= 0 or height <= 0 or len(rgb_data) != width * height * 3:
+    if (type(width) is not int or type(height) is not int
+            or width <= 0 or height <= 0 or len(rgb_data) != width * height * 3):
         raise ValueError("PPM requires positive dimensions and three samples per pixel")
-    if not 1 <= max_val <= 65535:
+    if type(max_val) is not int or not 1 <= max_val <= 65535:
         raise ValueError("PPM maximum sample value must be between 1 and 65535")
     header = f"P6\n{width} {height}\n{max_val}\n".encode("ascii")
+    if any(not math.isfinite(v) for v in rgb_data):
+        raise ValueError("PPM samples must be finite")
+    # Clamp before scaling to avoid overflow for finite out-of-range samples.
+    limit = 1 if normalized else max_val
     scale = max_val if normalized else 1
-    clamped = [min(max(0, int(round(v * scale))), max_val) for v in rgb_data]
+    clamped = [int(round(min(max(0, v), limit) * scale)) for v in rgb_data]
     if max_val <= 255:
         body = bytes(clamped)
     else:
@@ -87,7 +92,8 @@ def write_pfm(
     scale: float = -1.0
 ):
     """Writes 32-bit floating point PFM (Portable Float Map) file for HDR imaging."""
-    if width <= 0 or height <= 0 or len(rgb_floats) != width * height * 3:
+    if (type(width) is not int or type(height) is not int
+            or width <= 0 or height <= 0 or len(rgb_floats) != width * height * 3):
         raise ValueError("PFM requires positive dimensions and three samples per pixel")
     if not math.isfinite(scale) or scale == 0:
         raise ValueError("PFM scale must be finite and nonzero")
