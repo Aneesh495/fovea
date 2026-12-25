@@ -39,6 +39,14 @@ class TestSynthetic(unittest.TestCase):
                 self.assertGreaterEqual(v, 64.0)
                 self.assertLessEqual(v, 1023.0)
 
+    def test_mosaic_rejects_unmatched_or_nonfinite_rgb(self):
+        for data in ([0.5]*2, [0.5]*4, [float("nan"),0.5,0.5],
+                     [0.5,float("inf"),0.5], [0.5,0.5,-float("inf")]):
+            with self.subTest(data=data):
+                with self.assertRaises(ValueError):
+                    bayer_mosaic(data,1,1)
+        self.assertEqual(bayer_mosaic([0.5,0.5,0.5],1,1).data,[2079.5])
+
     def test_noise_and_defective_pixel_injection(self):
         w, h = 32, 32
         rgb = [0.5, 0.5, 0.5] * (w * h)

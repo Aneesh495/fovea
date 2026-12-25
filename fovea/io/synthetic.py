@@ -100,6 +100,12 @@ def bayer_mosaic(
     bit_depth: int = 12
 ) -> RawBayerImage:
     """Mosaics full-color RGB data into single-channel Bayer sensor frame."""
+    if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
+        raise ValueError("Image dimensions must be positive integers")
+    if len(rgb_data) != width * height * 3:
+        raise ValueError("RGB samples must match the image dimensions")
+    if any(not math.isfinite(value) for value in rgb_data):
+        raise ValueError("RGB samples must be finite")
     bayer_data = [0.0] * (width * height)
     scale = white_level - black_level
 
