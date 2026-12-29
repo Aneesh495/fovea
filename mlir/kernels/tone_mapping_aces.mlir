@@ -12,6 +12,7 @@ module @tone_mapping_aces {
 
     %f0 = arith.constant 0.000000e+00 : f32
     %f1 = arith.constant 1.000000e+00 : f32
+    %f8 = arith.constant 8.000000e+00 : f32
 
     %a = arith.constant 2.510000e+00 : f32
     %b = arith.constant 0.030000e+00 : f32
@@ -27,16 +28,19 @@ module @tone_mapping_aces {
         scf.for %ch = %c0 to %c3 step %c1 {
           %val = memref.load %hdr_in[%y, %x, %ch] : memref<?x?x3xf32>
           %x_pos = arith.maximumf %val, %f0 : f32
+          // The clipped polynomial is saturated for x >= 8. Bound the
+          // input before multiplying so finite highlights cannot overflow.
+          %x_bounded = arith.minimumf %x_pos, %f8 : f32
 
           // Numerator: x * (a * x + b)
-          %ax = arith.mulf %a, %x_pos : f32
+          %ax = arith.mulf %a, %x_bounded : f32
           %ax_b = arith.addf %ax, %b : f32
-          %num = arith.mulf %x_pos, %ax_b : f32
+          %num = arith.mulf %x_bounded, %ax_b : f32
 
           // Denominator: x * (c * x + d) + e
-          %cx = arith.mulf %c, %x_pos : f32
+          %cx = arith.mulf %c, %x_bounded : f32
           %cx_d = arith.addf %cx, %d : f32
-          %denom_term = arith.mulf %x_pos, %cx_d : f32
+          %denom_term = arith.mulf %x_bounded, %cx_d : f32
           %denom = arith.addf %denom_term, %e : f32
 
           %mapped = arith.divf %num, %denom : f32
