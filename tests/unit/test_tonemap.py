@@ -52,5 +52,12 @@ class TestTonemap(unittest.TestCase):
         self.assertLessEqual(mapped[3], 1.0)
         self.assertGreaterEqual(mapped[3], 0.95)
 
+    def test_aces_finite_extreme_highlights_remain_saturated(self):
+        samples = [0.0, 0.18, 1.0, 8.0, 1e160, 1e308]
+        mapped = tone_map_aces(samples)
+        self.assertEqual(mapped[0], 0.0)
+        self.assertTrue(all(a <= b for a, b in zip(mapped, mapped[1:])))
+        self.assertEqual(mapped[3:], [1.0, 1.0, 1.0])
+
 if __name__ == "__main__":
     unittest.main()

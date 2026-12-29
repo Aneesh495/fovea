@@ -86,7 +86,10 @@ def tone_map_aces(rgb: List[float]) -> List[float]:
     out = [0.0] * len(rgb)
 
     for i, v in enumerate(rgb):
-        x = max(0.0, v)
+        # The clipped rational curve is already saturated at x >= 8:
+        # numerator - denominator = 0.08*x*x - 0.56*x - 0.14 > 0 there.
+        # Bound the polynomial input before multiplying to avoid inf / inf.
+        x = min(8.0, max(0.0, v))
         val = (x * (a * x + b)) / (x * (c * x + d) + e)
         out[i] = min(1.0, max(0.0, val))
 
