@@ -23,6 +23,20 @@ class TestCalibration(unittest.TestCase):
         self.assertAlmostEqual(lin[2], 0.50)
         self.assertAlmostEqual(lin[3], 1.0)
 
+    def test_black_level_tiny_finite_span_uses_ratio(self):
+        from math import ulp
+        step = ulp(0.0)
+        img = RawBayerImage(4, 1, data=[0.0, step, 2 * step, 4 * step])
+        self.assertEqual(apply_black_level_subtraction(img, 0.0, 4 * step),
+                         [0.0, 0.25, 0.5, 1.0])
+
+    def test_black_level_wide_finite_span_uses_normalized_ratio(self):
+        import sys
+        limit = sys.float_info.max
+        img = RawBayerImage(5, 1, data=[-limit, -limit / 2, 0.0, limit / 2, limit])
+        self.assertEqual(apply_black_level_subtraction(img, -limit, limit),
+                         [0.0, 0.25, 0.5, 0.75, 1.0])
+
     def test_lens_shading_correction(self):
         w, h = 64, 64
         # Uniform field with optical falloff
