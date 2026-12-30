@@ -15,11 +15,23 @@ def apply_black_level_subtraction(
     if scale <= 0.0:
         raise ValueError("White level must be strictly greater than black level")
 
-    inv_scale = 1.0 / scale
+    # Divide by the finite span directly: its reciprocal can overflow for
+    # subnormal calibration ranges. For an overflowing finite-endpoint span,
+    # halve both operands before subtraction so the ratio remains representable.
+    if not math.isfinite(black_level) or not math.isfinite(white_level):
+        raise ValueError("Calibration endpoints must be finite")
+    wide = math.isinf(scale)
+    if wide:
+        scale = white_level * 0.5 - black_level * 0.5
     out = [0.0] * len(image.data)
     for i, val in enumerate(image.data):
-        linearized = (val - black_level) * inv_scale
-        out[i] = min(1.0, max(0.0, linearized))
+        if val <= black_level:
+            out[i] = 0.0
+        elif val >= white_level:
+            out[i] = 1.0
+        else:
+            numerator = val * 0.5 - black_level * 0.5 if wide else val - black_level
+            out[i] = min(1.0, max(0.0, numerator / scale))
     return out
 
 def apply_lens_shading_correction(
