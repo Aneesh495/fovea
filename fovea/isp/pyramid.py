@@ -13,28 +13,42 @@ def _pyr_down_single(
     out_w = max(1, width // 2)
     out_h = max(1, height // 2)
 
-    # 1. Horizontal blur and decimate
-    temp = [0.0] * (out_w * height)
-    for y in range(height):
-        y_off = y * width
-        t_off = y * out_w
-        for ox in range(out_w):
-            ix = ox * 2
-            acc = 0.0
-            for k in range(-2, 3):
-                sx = min(width - 1, max(0, ix + k))
-                acc += image[y_off + sx] * weights[k + 2]
-            temp[t_off + ox] = acc
+    # A five-row rolling cache is sufficient for the vertical pass. The
+    # horizontal taps and vertical accumulation retain their original order.
+    # Precompute clamped horizontal indices once, not for every source row.
+    taps = [
+        tuple(min(width - 1, max(0, ox * 2 + k)) for k in range(-2, 3))
+        for ox in range(out_w)
+    ]
+    rows = {}
 
-    # 2. Vertical blur and decimate
-    out = [0.0] * (out_w * out_h)
-    for ox in range(out_w):
-        for oy in range(out_h):
-            iy = oy * 2
+    def blurred_row(y):
+        row = rows.get(y)
+        if row is not None:
+            return row
+        offset = y * width
+        row = []
+        for indices in taps:
             acc = 0.0
-            for k in range(-2, 3):
-                sy = min(height - 1, max(0, iy + k))
-                acc += temp[sy * out_w + ox] * weights[k + 2]
+            for sx, weight in zip(indices, weights):
+                acc += image[offset + sx] * weight
+            row.append(acc)
+        rows[y] = row
+        return row
+
+    out = [0.0] * (out_w * out_h)
+    for oy in range(out_h):
+        iy = oy * 2
+        indices = [min(height - 1, max(0, iy + k)) for k in range(-2, 3)]
+        low = indices[0]
+        for previous in list(rows):
+            if previous < low:
+                del rows[previous]
+        window = [blurred_row(sy) for sy in indices]
+        for ox in range(out_w):
+            acc = 0.0
+            for row, weight in zip(window, weights):
+                acc += row[ox] * weight
             out[oy * out_w + ox] = acc
 
     return out, out_w, out_h
