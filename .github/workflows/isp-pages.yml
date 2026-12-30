@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Enforce existing repository typography invariant before publish
+        run: python3 check_no_em_dash.py
       - name: Original Python CPU reference pipeline
         run: PYTHONPATH=. python pages-isp/build.py
       - name: Browser acceptance
