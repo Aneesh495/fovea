@@ -2,6 +2,7 @@
 Unit tests for multi-exposure HDR fusion.
 """
 import unittest
+import math
 from fovea.io.synthetic import generate_exposure_bracket
 from fovea.isp.hdr import fuse_exposure_brackets
 
@@ -48,6 +49,21 @@ class TestHDR(unittest.TestCase):
         )
         for channel in out:
             self.assertAlmostEqual(channel, 0.5)
+
+    def test_common_underflow_factor_cancels_in_normalized_fusion(self):
+        # Single-pixel contrast is identical for all exposures. Its tiny
+        # weight must cancel, not erase the exposure quality difference.
+        weight = math.exp(-3.0 * (0.2 - 0.5) ** 2 / (2.0 * 0.2 ** 2))
+        expected = (0.5 + 0.2 * weight) / (1.0 + weight)
+        for exponent in (0.0, 30.0, 100.0):
+            with self.subTest(exponent=exponent):
+                fused = fuse_exposure_brackets(
+                    [[0.5] * 3, [0.2] * 3], 1, 1,
+                    w_contrast=exponent, w_saturation=0,
+                    w_exposedness=1,
+                )
+                for channel in fused:
+                    self.assertAlmostEqual(channel, expected, places=12)
 
 
 if __name__ == "__main__":

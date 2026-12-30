@@ -12,7 +12,8 @@ def _compute_weight_map(
     w_contrast: float = 1.0,
     w_saturation: float = 1.0,
     w_exposedness: float = 1.0,
-    sigma_exp: float = 0.2
+    sigma_exp: float = 0.2,
+    logarithmic: bool = False
 ) -> List[float]:
     """Computes quality weight for each pixel based on contrast, saturation, and well-exposedness."""
     weights = [0.0] * (width * height)
@@ -48,9 +49,18 @@ def _compute_weight_map(
                                + (luma[i] - luma[above]) + (luma[i] - luma[below]))
 
             # Floor each factor so grayscale saturation cannot erase contrast.
-            weights[i] = (max(1e-12, contrast) ** w_contrast
-                          * max(1e-12, sat) ** w_saturation
-                          * max(1e-12, exposedness) ** w_exposedness)
+            factors = (max(1e-12, contrast), max(1e-12, sat),
+                       max(1e-12, exposedness))
+            if logarithmic:
+                weights[i] = math.fsum((
+                    w_contrast * math.log(factors[0]),
+                    w_saturation * math.log(factors[1]),
+                    w_exposedness * math.log(factors[2]),
+                ))
+            else:
+                weights[i] = (factors[0] ** w_contrast
+                              * factors[1] ** w_saturation
+                              * factors[2] ** w_exposedness)
 
     return weights
 
@@ -70,19 +80,24 @@ def fuse_exposure_brackets(
         return list(brackets[0])
 
     num_pixels = width * height
-    # Compute weight map for each bracket
-    weight_maps = [
-        _compute_weight_map(b, width, height, w_contrast, w_saturation, w_exposedness)
+    # Normalize relative weights before exponentiating. Multiplying the raw
+    # factors can underflow all exposures (or overflow the strongest one),
+    # even when their normalized ratios remain well-defined.
+    log_weights = [
+        _compute_weight_map(b, width, height, w_contrast, w_saturation,
+                            w_exposedness, logarithmic=True)
         for b in brackets
     ]
 
-    # Normalize weights across brackets
     norm_weights = [[0.0] * num_pixels for _ in range(num_brackets)]
     for i in range(num_pixels):
-        sum_w = sum(weight_maps[k][i] for k in range(num_brackets))
+        peak = max(log_weights[k][i] for k in range(num_brackets))
+        if not math.isfinite(peak):
+            raise ValueError("Exposure fusion weights must be finite in log space")
+        relative = [math.exp(log_weights[k][i] - peak) for k in range(num_brackets)]
+        sum_w = math.fsum(relative)
         for k in range(num_brackets):
-            norm_weights[k][i] = (weight_maps[k][i] / sum_w if sum_w > 0
-                                  else 1.0 / num_brackets)
+            norm_weights[k][i] = relative[k] / sum_w
 
     # Blend brackets using normalized weights
     fused = [0.0] * (num_pixels * 3)
